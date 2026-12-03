@@ -21,7 +21,7 @@ app.use(express.static(distDir, {
   maxAge: process.env.NODE_ENV === "production" ? "1h" : 0
 }));
 
-app.get("*", (request, response, next) => {
+app.use((request, response, next) => {
   if (request.method !== "GET" || request.path.startsWith("/api/")) {
     return next();
   }
