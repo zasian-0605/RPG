@@ -507,17 +507,26 @@ export function createDungeonFloor(floorNumber = 1, options = {}) {
   group.add(seal);
 
   const beaconPositions = [
-    [-width * 0.22, floorTop + wallHeight - 0.55, -depth * 0.22],
-    [width * 0.22, floorTop + wallHeight - 0.55, -depth * 0.22],
-    [-width * 0.22, floorTop + wallHeight - 0.55, depth * 0.22],
-    [width * 0.22, floorTop + wallHeight - 0.55, depth * 0.22]
+    [-cellSize * 1.05, -cellSize * 1.05],
+    [cellSize * 1.05, -cellSize * 1.05],
+    [-cellSize * 1.05, cellSize * 1.05],
+    [cellSize * 1.05, cellSize * 1.05]
   ];
-  for (const [x, y, z] of beaconPositions) {
+  for (const [x, z] of beaconPositions) {
+    const pedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 1.3, 0.72),
+      pillarMaterial
+    );
+    pedestal.position.set(x, floorTop + 0.65, z);
+    pedestal.castShadow = true;
+    pedestal.receiveShadow = true;
+    group.add(pedestal);
+
     const beacon = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.9, 0.16),
+      new THREE.BoxGeometry(0.18, 0.52, 0.18),
       accentMaterial
     );
-    beacon.position.set(x, y, z);
+    beacon.position.set(x, floorTop + 1.55, z);
     group.add(beacon);
   }
 
