@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createDungeonFloor, getDungeonDimensions, MAX_DUNGEON_FLOOR } from "./dungeon.js";
 import "./style.css";
 
 const app = document.querySelector("#app");
@@ -33,6 +34,9 @@ controls.dampingFactor = 0.045;
 controls.maxPolarAngle = Math.PI * 0.48;
 controls.minDistance = 35;
 controls.maxDistance = 850;
+
+const worldCameraPosition = camera.position.clone();
+const worldCameraTarget = controls.target.clone();
 
 scene.add(new THREE.HemisphereLight("#e4f5ff", "#5b6846", 1.8));
 const sun = new THREE.DirectionalLight("#fff0d3", 3.1);
@@ -377,6 +381,156 @@ function addDungeonEntrance(x, z) {
 addDungeonEntrance(-390, -210);
 addDungeonEntrance(390, 170);
 
+// The first dungeon is built as a separate module so the overworld stays intact.
+const DUNGEON_CENTER_X = -40;
+const DUNGEON_CENTER_Z = 330;
+let dungeonFloor = 1;
+let activeDungeon = null;
+let dungeonBaseY = 0;
+let isDungeonView = true;
+
+const dungeonPanel = document.createElement("section");
+dungeonPanel.className = "dungeon-panel";
+dungeonPanel.innerHTML = [
+  '<div class="dungeon-panel__eyebrow">UNDERGROUND LABYRINTH</div>',
+  '<div class="dungeon-panel__title">100階迷宮</div>',
+  '<div class="dungeon-panel__floor" id="dungeon-floor-label">第 1 階 / 100</div>',
+  '<input id="dungeon-floor-range" class="dungeon-panel__range" type="range" min="1" max="100" step="1" value="1" aria-label="迷宮の階数">',
+  '<div class="dungeon-panel__actions">',
+  '<button id="dungeon-floor-prev" type="button">前の階</button>',
+  '<button id="dungeon-floor-next" type="button">次の階</button>',
+  '</div>',
+  '<button id="dungeon-view-toggle" class="dungeon-panel__toggle" type="button">大陸を見る</button>',
+  '<p class="dungeon-panel__hint">ドラッグ：見回す　／　スクロール：拡大・縮小</p>'
+].join("");
+app.append(dungeonPanel);
+
+function getDungeonBaseHeight(floor) {
+  const dims = getDungeonDimensions(floor);
+  let highest = -Infinity;
+  const xLimit = dims.width / 2 + 2.5;
+  const zLimit = dims.depth / 2 + 2.5;
+  for (let x = -xLimit; x <= xLimit; x += 4) {
+    for (let z = -zLimit; z <= zLimit; z += 4) {
+      highest = Math.max(
+        highest,
+        heightAt(DUNGEON_CENTER_X + x, DUNGEON_CENTER_Z + z)
+      );
+    }
+  }
+  return highest + 1.6;
+}
+
+function disposeDungeon(group) {
+  if (!group) return;
+  group.traverse((object) => {
+    if (object.geometry) object.geometry.dispose();
+    if (!object.material) return;
+    const list = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of list) {
+      for (const value of Object.values(material)) {
+        if (value && value.isTexture) value.dispose();
+      }
+      material.dispose();
+    }
+  });
+}
+
+function frameDungeon() {
+  if (!activeDungeon) return;
+  const dims = activeDungeon.userData;
+  const span = Math.max(dims.width, dims.depth);
+  controls.minDistance = 10;
+  controls.maxDistance = Math.max(850, span * 5);
+  camera.position.set(
+    DUNGEON_CENTER_X + span * 0.80,
+    dungeonBaseY + span * 1.10,
+    DUNGEON_CENTER_Z + span * 1.25
+  );
+  controls.target.set(DUNGEON_CENTER_X, dungeonBaseY + 2.4, DUNGEON_CENTER_Z);
+  controls.update();
+}
+
+function updateDungeonPanel() {
+  const label = document.querySelector("#dungeon-floor-label");
+  const range = document.querySelector("#dungeon-floor-range");
+  const previous = document.querySelector("#dungeon-floor-prev");
+  const next = document.querySelector("#dungeon-floor-next");
+  const toggle = document.querySelector("#dungeon-view-toggle");
+  const subtitle = document.querySelector(".world-label .subtitle");
+
+  if (label) label.textContent = "第 " + dungeonFloor + " 階 / " + MAX_DUNGEON_FLOOR;
+  if (range) range.value = String(dungeonFloor);
+  if (previous) previous.disabled = dungeonFloor <= 1;
+  if (next) next.disabled = dungeonFloor >= MAX_DUNGEON_FLOOR;
+  if (toggle) toggle.textContent = isDungeonView ? "大陸を見る" : "迷宮へ戻る";
+
+  if (subtitle) {
+    subtitle.textContent = isDungeonView
+      ? "第 " + dungeonFloor + " 階 — コンクリート迷路"
+      : "草原・森林・雪山・火山が広がる大陸";
+  }
+  status.textContent = isDungeonView
+    ? "迷宮 第 " + dungeonFloor + " 階を表示中 · 全100階の生成に対応"
+    : "大陸探索モード · 迷宮は右上のボタンから再表示";
+}
+
+function renderDungeonFloor(nextFloor, reframe = true) {
+  dungeonFloor = THREE.MathUtils.clamp(
+    Math.round(Number(nextFloor) || 1),
+    1,
+    MAX_DUNGEON_FLOOR
+  );
+
+  if (activeDungeon) {
+    scene.remove(activeDungeon);
+    disposeDungeon(activeDungeon);
+  }
+
+  const dims = getDungeonDimensions(dungeonFloor);
+  dungeonBaseY = getDungeonBaseHeight(dungeonFloor);
+  activeDungeon = createDungeonFloor(dungeonFloor, {
+    baseY: dungeonBaseY,
+    groundHeightAt: (x, z) =>
+      heightAt(DUNGEON_CENTER_X + x, DUNGEON_CENTER_Z + z)
+  });
+  activeDungeon.position.set(DUNGEON_CENTER_X, dungeonBaseY, DUNGEON_CENTER_Z);
+  scene.add(activeDungeon);
+
+  if (reframe && isDungeonView) frameDungeon();
+  updateDungeonPanel();
+}
+
+function setDungeonView(enabled) {
+  isDungeonView = enabled;
+  if (enabled) {
+    frameDungeon();
+  } else {
+    camera.position.copy(worldCameraPosition);
+    controls.target.copy(worldCameraTarget);
+    controls.minDistance = 35;
+    controls.maxDistance = 850;
+    controls.update();
+  }
+  updateDungeonPanel();
+}
+
+document.querySelector("#dungeon-floor-range").addEventListener("change", (event) => {
+  renderDungeonFloor(event.currentTarget.value);
+});
+document.querySelector("#dungeon-floor-prev").addEventListener("click", () => {
+  renderDungeonFloor(dungeonFloor - 1);
+});
+document.querySelector("#dungeon-floor-next").addEventListener("click", () => {
+  renderDungeonFloor(dungeonFloor + 1);
+});
+document.querySelector("#dungeon-view-toggle").addEventListener("click", () => {
+  setDungeonView(!isDungeonView);
+});
+
+renderDungeonFloor(1, false);
+setDungeonView(true);
+
 function addBridge(x, z, length = 38) {
   const y = heightAt(x, z) + 4;
   const g = new THREE.Group();
@@ -406,7 +560,7 @@ for (let i = 0; i < 24; i++) {
 scene.add(cloudGroup);
 
 // Landmark labels are kept in the interface, not baked into the terrain.
-status.textContent = "大陸生成完了 · 草原 / 王都 / 森林 / 雪山 / 火山 / 迷宮";
+updateDungeonPanel();
 
 const clock = new THREE.Clock();
 function animate() {
