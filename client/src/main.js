@@ -382,8 +382,8 @@ addDungeonEntrance(-390, -210);
 addDungeonEntrance(390, 170);
 
 // The first dungeon is built as a separate module so the overworld stays intact.
-const DUNGEON_CENTER_X = -40;
-const DUNGEON_CENTER_Z = 330;
+const DUNGEON_CENTER_X = -310;
+const DUNGEON_CENTER_Z = 150;
 let dungeonFloor = 1;
 let activeDungeon = null;
 let dungeonBaseY = 0;
