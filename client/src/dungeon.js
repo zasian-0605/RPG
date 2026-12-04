@@ -124,15 +124,18 @@ function concreteTexture(baseColor, seed, floorTexture = false) {
   canvas.height = 256;
   const context = canvas.getContext("2d");
   const base = new THREE.Color(baseColor);
+  const toSrgb = (value) =>
+    value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
+  const baseRgb = [toSrgb(base.r), toSrgb(base.g), toSrgb(base.b)];
   const image = context.createImageData(256, 256);
 
   for (let i = 0; i < image.data.length; i += 4) {
     const variation = floorTexture
       ? 0.80 + random() * 0.22
       : 0.84 + random() * 0.20;
-    image.data[i] = Math.min(255, base.r * 255 * variation);
-    image.data[i + 1] = Math.min(255, base.g * 255 * variation);
-    image.data[i + 2] = Math.min(255, base.b * 255 * variation);
+    image.data[i] = Math.min(255, baseRgb[0] * 255 * variation);
+    image.data[i + 1] = Math.min(255, baseRgb[1] * 255 * variation);
+    image.data[i + 2] = Math.min(255, baseRgb[2] * 255 * variation);
     image.data[i + 3] = 255;
   }
   context.putImageData(image, 0, 0);
