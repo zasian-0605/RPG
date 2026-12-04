@@ -38,4 +38,4 @@ The health endpoint is `/health`.
 
 ## Current milestone
 
-The repository currently contains the deployable foundation and a small 3D rendering test field. It is not yet the finished RPG.
+The repository currently contains the deployable Three.js foundation, a concrete maze prototype, and deterministic procedural generation for dungeon floors 1–100. The first floor is a compact 13×11-cell maze; later floor ranges expand gradually. This milestone is still a visual prototype: player movement, combat, traps, treasure, saving, and progression systems are not implemented yet.
