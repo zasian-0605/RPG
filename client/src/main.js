@@ -418,7 +418,7 @@ function getDungeonBaseHeight(floor) {
       );
     }
   }
-  return highest + 1.6;
+  return highest + 2.2;
 }
 
 function disposeDungeon(group) {
@@ -442,12 +442,13 @@ function frameDungeon() {
   const span = Math.max(dims.width, dims.depth);
   controls.minDistance = 10;
   controls.maxDistance = Math.max(850, span * 5);
-  camera.position.set(
-    DUNGEON_CENTER_X + span * 0.80,
-    dungeonBaseY + span * 1.10,
-    DUNGEON_CENTER_Z + span * 1.25
-  );
-  controls.target.set(DUNGEON_CENTER_X, dungeonBaseY + 2.4, DUNGEON_CENTER_Z);
+  const target = new THREE.Vector3(DUNGEON_CENTER_X, dungeonBaseY + 2.4, DUNGEON_CENTER_Z);
+  const direction = new THREE.Vector3(0.55, 0.88, 0.68).normalize();
+  const aspect = Math.max(0.4, camera.aspect);
+  const fitSpan = Math.max(dims.depth, dims.width / aspect);
+  const distance = (fitSpan / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))) * 1.22;
+  camera.position.copy(target).addScaledVector(direction, distance);
+  controls.target.copy(target);
   controls.update();
 }
 
